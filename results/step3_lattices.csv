@@ -1,13 +1,19 @@
-regime,lattice,d_nm,sigma,ell_min,ell_max,n_pattern_points,pattern_Om0_min,pattern_Om0_max
-A,square,35,4.33989,-6.03489,5.099,1,0.00873897,0.00873897
-A,square,40,4.33989,-6.03489,5.099,1,0.00834941,0.00834941
-A,square,50,4.33989,-6.03489,5.099,1,0.00794416,0.00794416
-A,triangular,35,5.31988,-4.13953,5.47184,0,nan,nan
-A,triangular,40,5.31988,-4.13953,5.47184,0,nan,nan
-A,triangular,50,5.31988,-4.13953,5.47184,0,nan,nan
-B,square,35,4.33989,-6.03489,5.099,50,0.00426232,0.0274648
-B,square,40,4.33989,-6.03489,5.099,10,0.00374968,0.0249099
-B,square,50,4.33989,-6.03489,5.099,6,0.00319674,0.0215344
-B,triangular,35,5.31988,-4.13953,5.47184,11,0.0114916,0.0200529
-B,triangular,40,5.31988,-4.13953,5.47184,3,0.00398886,0.0183864
-B,triangular,50,5.31988,-4.13953,5.47184,2,0.00333288,0.0220552
+regime,lattice,class,n_points,Om0_min,Om0_max
+A,bare dots,stable,669,0.000039,1.000000
+A,bare dots,static pattern,31,0.002710,0.002922
+A,hybrids, R = 17.5 nm,stable,599,0.000191,0.592600
+A,hybrids, R = 17.5 nm,uniform-unstable,100,0.007364,0.012286
+A,hybrids, R = 17.5 nm,static pattern,1,0.007364,0.007364
+A,hybrids, R = 13 nm,stable,575,0.000311,0.483708
+A,hybrids, R = 13 nm,uniform-unstable,124,0.008679,0.019818
+A,hybrids, R = 13 nm,static pattern,1,0.008679,0.008679
+B,bare dots,stable,546,0.000127,1.000079
+B,bare dots,uniform-unstable,81,0.002774,0.022835
+B,bare dots,oscillatory pattern,50,0.006797,0.024616
+B,bare dots,static pattern,23,0.002774,0.003575
+B,hybrids, R = 17.5 nm,stable,517,0.000624,0.592821
+B,hybrids, R = 17.5 nm,uniform-unstable,124,0.007273,0.017580
+B,hybrids, R = 17.5 nm,oscillatory pattern,57,0.007899,0.025271
+B,hybrids, R = 17.5 nm,static pattern,2,0.007273,0.017581
+B,hybrids, R = 13 nm,stable,566,0.001027,0.484045
+B,hybrids, R = 13 nm,uniform-unstable,134,0.009684,0.028823

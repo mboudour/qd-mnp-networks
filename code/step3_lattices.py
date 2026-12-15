@@ -1,18 +1,20 @@
-"""Step 3. Hybrids on periodic square and triangular lattices, two regimes.
+"""Step 3. Periodic square lattice of hybrids with exact quasi-static coupling.
 
-Regime A (standard CdSe parameters): E_B = 0, dephasing 1/300 ps^-1,
-          prolate spheroid, polar axis parallel, R = 13 nm.
-Regime B (small biexciton shift, low dephasing): E_B/hbar = -0.03 ps^-1,
-          dephasing 1/1000 ps^-1, prolate spheroid, polar axis perpendicular, R = 18 nm.
+Uniform states: the lattice is translation invariant, so the local field enhancement
+e and the uniform-mode eigenvalue mu_0 of the coupling matrix M (coupling.py) are the
+same at every site, and a uniform state is a single hybrid with external field Om0*e
+and feedback mu_0 (Prop. 1). Stability against every lattice mode k: Lambda(mu_k) < 0
+(Prop. 2, with mu_k the complex eigenvalues of M on its real eigenbasis).
 
-Homogeneous steady states = single hybrid with feedback G + c*sigma (Prop. 1).
-Stability against every lattice mode: Lambda(G + c*ell_k; x) < 0 (Prop. 2).
-Dashed: unstable through the uniform mode (fold of the renormalized hybrid).
-Red dots: uniform mode stable but a non-uniform mode unstable (patterned states).
+Two dot regimes:
+  A  E_B = 0, dephasing 1/300 ps^-1          (standard CdSe parameters)
+  B  E_B/hbar = -0.03 ps^-1, dephasing 1/1000 ps^-1
+Three lattices (square, 16 x 16, spacing d = 35 nm, field along a lattice axis):
+  bare dots (no nanoparticles); prolate hybrids (q = 3/2, axis parallel) at R = 17.5 and 13 nm.
 
 Output (in ../results/):
   step3_lattices.pdf
-  step3_lattices.csv   pump ranges with pattern-only instability
+  step3_lattices.csv   pump ranges per stability class
 """
 import os
 import numpy as np
@@ -20,85 +22,86 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from hybrid import Params, steady_state, polarization, B_matrix
-from lattice import lattice_spectrum
+from coupling import hybrid_coupling, bare_coupling, mode_values
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "results")
 os.makedirs(OUT, exist_ok=True)
 
-N_SIDE = 32                                    # 32 x 32 = 1024 hybrids
-SPACINGS = [35.0, 40.0, 50.0]                  # lattice spacing d (nm)
-LATTICES = ["square", "triangular"]
+N_SIDE, d = 16, 35.0
+ii, jj = np.meshgrid(np.arange(N_SIDE), np.arange(N_SIDE), indexing="ij")
+DOTS = d * np.column_stack([ii.ravel(), jj.ravel()]).astype(float)
+BOX = d * N_SIDE * np.eye(2)
 REGIMES = {
-    "A": dict(q=1.5, orientation="par", R=13.0, Delta=0.0, EB=0.0,
-              gam12=1/300, gam23=1/300, gam13=1/300),
-    "B": dict(q=1.5, orientation="perp", R=18.0, Delta=0.0, EB=-0.03,
-              gam12=1/1000, gam23=1/1000, gam13=1/1000),
+    "A": dict(Delta=0.0, EB=0.0, gam12=1/300, gam23=1/300, gam13=1/300),
+    "B": dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/1000, gam13=1/1000),
 }
-TITLES = {"A": r"A: $E_B=0$, $\gamma=1/300$ ps$^{-1}$, $R=13$ nm",
-          "B": r"B: $E_B/\hbar=-0.03$ ps$^{-1}$, $\gamma=1/1000$ ps$^{-1}$, $R=18$ nm"}
-x_grid = np.logspace(-4, 0, 600)
-SPECTRA = {k: lattice_spectrum(k, N_SIDE) for k in LATTICES}
+TITLES = {"A": r"A: $E_B=0$, $\gamma=1/300$ ps$^{-1}$",
+          "B": r"B: $E_B/\hbar=-0.03$ ps$^{-1}$, $\gamma=1/1000$ ps$^{-1}$"}
+LATTICES = [("bare dots", None), ("hybrids, R = 17.5 nm", 17.5), ("hybrids, R = 13 nm", 13.0)]
+x_grid = np.logspace(-5, 0, 700)
+CLASS_STYLE = {"stable": dict(color="C0", lw=1.2),
+               "uniform-unstable": dict(color="0.6", lw=1, ls="--"),
+               "oscillatory pattern": dict(color="red", lw=3),
+               "static pattern": dict(color="orange", lw=3)}
 
 
-def growth(z_values, A, B1, B2):
-    M = (A[None] + z_values.real[:, None, None] * B1[None]
-         + z_values.imag[:, None, None] * B2[None])
-    return np.linalg.eigvals(M).real.max(axis=1)
+def leading(z, A, B1, B2):
+    M = A[None] + z.real[:, None, None] * B1[None] + z.imag[:, None, None] * B2[None]
+    ev = np.linalg.eigvals(M)
+    k = np.argmax(ev.real, axis=1)
+    return ev[np.arange(len(z)), k]
 
 
-fig, axes = plt.subplots(2, 2, figsize=(10, 8), sharex=True, sharey=True)
+fig, axes = plt.subplots(2, 3, figsize=(13, 8), sharex=True, sharey=True)
 rows = []
-for r_i, (reg, kw) in enumerate(REGIMES.items()):
-    p = Params(**kw)
+for r_i, (reg, DOT) in enumerate(REGIMES.items()):
+    pd = Params(**DOT)
     pre = []
-    for x in x_grid:                            # dot steady state depends only on x
-        y, A = steady_state(x, p)
-        pre.append((polarization(y), A, B_matrix(1.0 + 0j, y, x, p), B_matrix(1j, y, x, p)))
-    Om0_iso = np.array([abs(x - p.G * F) for x, (F, *_ ) in zip(x_grid, pre)]) / abs(1 + p.eta)
-    for c_i, kind in enumerate(LATTICES):
+    for x in x_grid:
+        y, A = steady_state(x, pd)
+        pre.append((polarization(y), A, B_matrix(1.0 + 0j, y, x, pd), B_matrix(1j, y, x, pd)))
+    for c_i, (label, R) in enumerate(LATTICES):
         ax = axes[r_i, c_i]
-        L, ell, rowsum = SPECTRA[kind]
-        sigma = rowsum.mean()
-        ell_u = np.unique(np.round(ell, 6))
-        ell_other = ell_u[np.abs(ell_u - sigma) > 1e-3]
-        ax.plot(Om0_iso, x_grid, color="0.6", lw=1, label="isolated hybrid")
-        for d, col in zip(SPACINGS, ["C0", "C1", "C2"]):
-            c = p.c(d)
-            Geff = p.G + c * sigma
-            Om0 = np.empty_like(x_grid); lam_u = np.empty_like(x_grid); lam_p = np.empty_like(x_grid)
-            for n, (x, (F, A, B1, B2)) in enumerate(zip(x_grid, pre)):
-                Om0[n] = abs(x - Geff * F) / abs(1 + p.eta)
-                lam_u[n] = growth(np.array([Geff]), A, B1, B2)[0]
-                lam_p[n] = growth(p.G + c * ell_other, A, B1, B2).max()
-            stable = (lam_u <= 1e-9) & (lam_p <= 1e-9)
-            uniform = lam_u > 1e-9
-            pattern = (lam_p > 1e-9) & ~uniform
-            ax.plot(np.where(stable, Om0, np.nan), x_grid, "-", color=col, label=f"d = {d:.0f} nm")
-            ax.plot(np.where(uniform, Om0, np.nan), x_grid, "--", color=col, lw=1)
-            ax.plot(np.where(pattern, Om0, np.nan), x_grid, "o", color="red", ms=3, mec=col, mew=0.8)
-            if pattern.any():
-                rows.append((reg, kind, d, sigma, ell.min(), ell.max(), int(pattern.sum()),
-                             Om0[pattern].min(), Om0[pattern].max()))
-            else:
-                rows.append((reg, kind, d, sigma, ell.min(), ell.max(), 0, np.nan, np.nan))
+        if R is None:
+            e, M, _ = bare_coupling(DOTS, pd, BOX)
+        else:
+            e, M, _ = hybrid_coupling(DOTS, Params(q=1.5, orientation="par", R=R, **DOT), BOX)
+        mu, V, resid = mode_values(M)
+        k0 = np.argmax(np.abs(V.sum(axis=0)))           # uniform mode
+        mu0, mu_other, e0 = mu[k0], np.delete(mu, k0), e[0]
+        Om0 = np.empty_like(x_grid)
+        cls = np.empty(x_grid.size, dtype=object)
+        for m, (x, (F, A, B1, B2)) in enumerate(zip(x_grid, pre)):
+            Om0[m] = abs(x - mu0 * F) / abs(e0)
+            if leading(np.array([mu0]), A, B1, B2)[0].real > 1e-9:
+                cls[m] = "uniform-unstable"; continue
+            ep = leading(mu_other, A, B1, B2)
+            ep = ep[np.argmax(ep.real)]
+            cls[m] = ("stable" if ep.real <= 1e-9 else
+                      "oscillatory pattern" if abs(ep.imag) > 1e-6 else "static pattern")
+        for name, st in CLASS_STYLE.items():
+            sel = cls == name
+            ax.plot(np.where(sel, Om0, np.nan), x_grid, label=name, **st)
+            if sel.any():
+                rows.append((reg, label, name, int(sel.sum()), Om0[sel].min(), Om0[sel].max()))
         ax.set_xscale("log"); ax.set_yscale("log")
-        ax.set_title(f"{TITLES[reg]}\n{kind} lattice", fontsize=9)
+        ax.set_xlim(1e-3, 1); ax.set_ylim(1e-5, 1)
+        ax.set_title(f"{TITLES[reg]}\n{label}", fontsize=9)
         if r_i == 1:
             ax.set_xlabel(r"$\Omega_0$ (ps$^{-1}$)")
         if c_i == 0:
             ax.set_ylabel(r"$|\tilde\Omega|$ (ps$^{-1}$)")
-axes[0, 0].legend(fontsize=8, loc="upper left")
-fig.text(0.5, 0.005, "solid: stable;  dashed: unstable (uniform mode);  "
-         "red dots: unstable to non-uniform modes only", ha="center", fontsize=8)
-fig.tight_layout(rect=(0, 0.02, 1, 1))
+handles, labels = axes[0, 0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=8)
+fig.tight_layout(rect=(0, 0.04, 1, 1))
 fig.savefig(os.path.join(OUT, "step3_lattices.pdf"))
 
 with open(os.path.join(OUT, "step3_lattices.csv"), "w") as fh:
-    fh.write("regime,lattice,d_nm,sigma,ell_min,ell_max,n_pattern_points,pattern_Om0_min,pattern_Om0_max\n")
+    fh.write("regime,lattice,class,n_points,Om0_min,Om0_max\n")
     for r in rows:
-        fh.write(",".join(str(v) if isinstance(v, (str, int)) else f"{v:.6g}" for v in r) + "\n")
+        fh.write(f"{r[0]},{r[1]},{r[2]},{r[3]},{r[4]:.6f},{r[5]:.6f}\n")
 for r in rows:
-    print(f"regime {r[0]}  {r[1]:10s} d={r[2]:4.0f}  pattern points={r[6]:3d}  "
-          f"Om0 in [{r[7]:.4f}, {r[8]:.4f}]")
+    if r[2] != "stable":
+        print(f"regime {r[0]}  {r[1]:22s} {r[2]:20s} {r[3]:4d} points  Om0 in [{r[4]:.4f}, {r[5]:.4f}]")
 print("Saved:", os.path.abspath(OUT))
