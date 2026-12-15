@@ -1,21 +1,21 @@
-"""Step 5. Robustness of the network-induced oscillation to positional disorder.
+"""Step 5. Positional disorder, exact quasi-static coupling.
 
-Hybrids sit on an 8 x 8 square lattice (spacing d = 35 nm, periodic box) and
-each is displaced by an isotropic Gaussian of standard deviation delta (in units
-of d), with a minimum separation of 0.8 d. Regime B, pump Om0 = 0.0094 ps^-1,
-where the perfect lattice self-oscillates in antiphase stripes (Step 4).
+8 x 8 square lattice, spacing d = 35 nm, periodic box, regime B, Om0 = 0.0098 ps^-1.
+Each hybrid (dot + its nanoparticle, prolate, axis parallel) is displaced as a whole by
+an isotropic Gaussian of standard deviation delta (units of d), redrawn until every
+dot is at least 0.8 d from other dots and 12.5 nm from other hybrids' nanoparticles.
+Two lattices: R = 17.5 nm (oscillating when ordered) and R = 13 nm (suppressed).
 
-For every realization we measure, after 60 ns of relaxation, over a 3 ns window:
+Per realization, after 60 ns of relaxation, over a 3 ns window:
   A   = mean over hybrids of (temporal std of |Om_t_i|) / (mean |Om_t|)
-        (oscillation amplitude; 0 for a stationary state)
   Phi = |mean_i s_i exp(i theta_i)|, s_i = (-1)^(row index along the field),
-        theta_i = phase of the dominant oscillation frequency of |Om_t_i|
-        (1 = perfect antiphase stripes, ~0 = no stripe order)
+        theta_i = phase of the dominant frequency of |Om_t_i| (1 = perfect antiphase stripes)
+Statistics: Spearman correlation and Kruskal-Wallis test of A and Phi across delta.
 
 Output (in ../results/):
-  step5_disorder.csv   one line per realization
-  step5_disorder.pdf   A and Phi versus delta
-Runtime: roughly 5 minutes.
+  step5_disorder.csv
+  step5_disorder.pdf
+Runtime: about 6 minutes.
 """
 import os
 import numpy as np
@@ -24,105 +24,108 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from hybrid import Params, steady_state, polarization
-from lattice import coupling_matrix, lattice_spectrum
+from coupling import hybrid_coupling, mode_values
 from network import integrate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "results")
 os.makedirs(OUT, exist_ok=True)
 
-DELTAS = [0.0, 0.05, 0.10, 0.15, 0.20, 0.30]
+DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/1000, gam13=1/1000)
+OM0 = 0.0098
+DELTAS = [0.0, 0.1, 0.2, 0.3]
 N_REAL = 10
-p = Params(q=1.5, orientation="perp", R=18.0, Delta=0.0, EB=-0.03,
-           gam12=1/1000, gam23=1/1000, gam13=1/1000)
-n, d, DMIN = 8, 35.0, 0.8
+R_VALUES = [17.5, 13.0]
+n, d, DMIN_DOT, DMIN_MNP = 8, 35.0, 0.8, 12.5
 N = n * n
-c = p.c(d)
-_, _, rowsum = lattice_spectrum("square", n)
-Geff_lattice = p.G + c * rowsum.mean()
-x0 = 0.009                                     # local field of the lattice state
-y_lat, _ = steady_state(x0, p)
-Om_ext = x0 - Geff_lattice * polarization(y_lat)   # same pump for all realizations
-Om0 = abs(Om_ext) / abs(1 + p.eta)
-A1, A2 = np.array([n, 0.0]), np.array([0.0, n])
+BOX = d * n * np.eye(2)
 ii, jj = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
-base = np.column_stack([ii.ravel(), jj.ravel()]).astype(float)   # ii: along the field
-sign = (-1.0) ** ii.ravel()
+BASE = d * np.column_stack([ii.ravel(), jj.ravel()]).astype(float)
+SIGN = (-1.0) ** ii.ravel()
+pd = Params(**DOT)
+x_grid = np.logspace(-5, 0, 4000)
+F_grid = np.array([polarization(steady_state(x, pd)[0]) for x in x_grid])
 
 
-def jittered_positions(delta, rng):
-    """Displace sites one at a time, redrawing a site until it respects DMIN."""
-    pos = base.copy()
+def wrap(v):
+    return v - d * n * np.round(v / (d * n))
+
+
+def jittered(delta, R, rng):
+    pos = BASE.copy()
     for k in range(N):
         for _ in range(10000):
-            trial = base[k] + delta * rng.standard_normal(2)
-            dd = pos - trial
-            dd -= n * np.round(dd / n)
-            r = np.linalg.norm(dd, axis=1)
-            r[k] = np.inf
-            if r.min() >= DMIN:
+            trial = BASE[k] + delta * d * rng.standard_normal(2)
+            dd = np.linalg.norm(wrap(pos - trial), axis=1); dd[k] = np.inf
+            dm1 = np.linalg.norm(wrap(pos + [R, 0] - trial), axis=1); dm1[k] = np.inf
+            dm2 = np.linalg.norm(wrap(pos - (trial + [R, 0])), axis=1); dm2[k] = np.inf
+            if dd.min() >= DMIN_DOT * d and dm1.min() >= DMIN_MNP and dm2.min() >= DMIN_MNP:
                 pos[k] = trial
                 break
     return pos
 
 
 def measure(Ot, t):
-    mean = Ot.mean()
-    A = Ot.std(axis=1).mean() / mean
+    A = Ot.std(axis=1).mean() / Ot.mean()
     s = Ot - Ot.mean(axis=1, keepdims=True)
     spec = np.fft.rfft(s, axis=1)
     kdom = np.argmax(np.abs(spec).sum(axis=0)[1:]) + 1
-    theta = np.angle(spec[:, kdom])
     w = np.abs(spec[:, kdom]) > 1e-12
-    Phi = np.abs(np.mean(sign[w] * np.exp(1j * theta[w]))) if w.any() else 0.0
-    period = (t[-1] - t[0]) / kdom * (len(t) - 1) / len(t) if A > 1e-4 else np.nan
-    return A, Phi, period
+    Phi = np.abs(np.mean(SIGN[w] * np.exp(1j * np.angle(spec[w, kdom])))) if (w.any() and A > 1e-4) else 0.0
+    return A, Phi
 
 
 rows = []
-for delta in DELTAS:
-    for r in range(N_REAL):
-        rng = np.random.default_rng(1000 * r + int(round(100 * delta)))
-        pos = jittered_positions(delta, rng)
-        L = coupling_matrix(pos, A1, A2)
-        L = 0.5 * (L + L.T)
-        y0 = np.repeat(y_lat[:, None], N, axis=1)
-        y0[:6] += 1e-4 * rng.standard_normal((6, N))
-        _, Y, _ = integrate(y0, Om_ext, p, c, L, t_end=60000.0, n_out=2)
-        t, _, Ot = integrate(Y[:, :, -1], Om_ext, p, c, L, t_end=3000.0, n_out=601)
-        A, Phi, period = measure(Ot, t)
-        rows.append((delta, r, A, Phi, period))
-        print(f"delta={delta:.2f} realization={r}  A={A:.4f}  Phi={Phi:.3f}  period={period:.0f} ps")
+for R in R_VALUES:
+    p = Params(q=1.5, orientation="par", R=R, **DOT)
+    e, M, _ = hybrid_coupling(BASE, p, BOX)                    # ordered lattice
+    mu, V, _ = mode_values(M)
+    mu0 = mu[np.argmax(np.abs(V.sum(axis=0)))]
+    s = np.abs(x_grid - mu0 * F_grid) / abs(e[0]) - OM0
+    x0 = x_grid[np.where(np.sign(s[:-1]) != np.sign(s[1:]))[0][-1]]   # upper branch
+    y_u, _ = steady_state(x0, pd)
+    for delta in DELTAS:
+        for r in range(N_REAL):
+            rng = np.random.default_rng(10000 * r + int(round(100 * delta)) + int(10 * R))
+            dots = jittered(delta, R, rng)
+            e, M, _ = hybrid_coupling(dots, p, BOX)
+            y0 = np.repeat(y_u[:, None], N, axis=1)
+            y0[:6] += 1e-4 * rng.standard_normal((6, N))
+            _, Y, _ = integrate(y0, OM0, e, M, pd, t_end=60000.0, n_out=2)
+            t, _, Ot = integrate(Y[:, :, -1], OM0, e, M, pd, t_end=3000.0, n_out=601)
+            A, Phi = measure(Ot, t)
+            rows.append((R, delta, r, A, Phi))
+            print(f"R={R:4.1f}  delta={delta:.2f}  realization={r}  A={A:.4f}  Phi={Phi:.3f}")
 
 rows = np.array(rows)
 with open(os.path.join(OUT, "step5_disorder.csv"), "w") as fh:
-    fh.write("delta,realization,A,Phi,period_ps\n")
+    fh.write("R_nm,delta,realization,A,Phi\n")
     for row in rows:
-        fh.write(f"{row[0]:.2f},{int(row[1])},{row[2]:.6f},{row[3]:.6f},{row[4]:.2f}\n")
+        fh.write(f"{row[0]:.1f},{row[1]:.2f},{int(row[2])},{row[3]:.6f},{row[4]:.6f}\n")
 
-# statistics across disorder strengths
-groups_A = [rows[rows[:, 0] == dl, 2] for dl in DELTAS]
-groups_P = [rows[rows[:, 0] == dl, 3] for dl in DELTAS]
-rho_A, p_A = stats.spearmanr(rows[:, 0], rows[:, 2])
-rho_P, p_P = stats.spearmanr(rows[:, 0], rows[:, 3])
-kw_A = stats.kruskal(*groups_A)
-kw_P = stats.kruskal(*groups_P)
-print(f"\nPump Om0 = {Om0:.5f} ps^-1, {N_REAL} realizations per delta")
-print(f"A   vs delta: Spearman rho = {rho_A:+.3f} (p = {p_A:.2e}); Kruskal-Wallis H = {kw_A.statistic:.2f} (p = {kw_A.pvalue:.2e})")
-print(f"Phi vs delta: Spearman rho = {rho_P:+.3f} (p = {p_P:.2e}); Kruskal-Wallis H = {kw_P.statistic:.2f} (p = {kw_P.pvalue:.2e})")
-
-fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
-for ax, groups, lab in [(axes[0], groups_A, "oscillation amplitude $A$"),
-                        (axes[1], groups_P, r"stripe order $\Phi$")]:
-    ax.boxplot(groups, positions=range(len(DELTAS)), widths=0.5)
-    for k, g in enumerate(groups):
-        ax.plot(np.full(g.size, k) + 0.08 * rng.standard_normal(g.size), g, ".", color="C0", alpha=0.6)
-    ax.set_xticks(range(len(DELTAS)))
-    ax.set_xticklabels([f"{dl:.2f}" for dl in DELTAS])
-    ax.set_xlabel(r"disorder $\delta$ (units of $d$)")
-    ax.set_ylabel(lab)
-axes[0].set_title(rf"Spearman $\rho$ = {rho_A:+.2f}, $p$ = {p_A:.1e}", fontsize=9)
-axes[1].set_title(rf"Spearman $\rho$ = {rho_P:+.2f}, $p$ = {p_P:.1e}", fontsize=9)
+fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
+for R, ax_A in zip(R_VALUES, axes[:2]):
+    sub = rows[rows[:, 0] == R]
+    gA = [sub[sub[:, 1] == dl, 3] for dl in DELTAS]
+    rho, pv = stats.spearmanr(sub[:, 1], sub[:, 3])
+    kw = stats.kruskal(*gA) if np.ptp(sub[:, 3]) > 0 else None
+    print(f"\nR = {R} nm: A vs delta Spearman rho = {rho:+.3f} (p = {pv:.2e})"
+          + (f"; Kruskal-Wallis H = {kw.statistic:.2f} (p = {kw.pvalue:.2e})" if kw else ""))
+    for dl, g in zip(DELTAS, gA):
+        print(f"   delta={dl:.2f}: A mean {g.mean():.4f}, sd {g.std():.4f}, oscillating in {np.sum(g > 1e-3)}/{g.size}")
+    ax_A.boxplot(gA, positions=range(len(DELTAS)), widths=0.5)
+    ax_A.set_xticks(range(len(DELTAS))); ax_A.set_xticklabels([f"{dl:.1f}" for dl in DELTAS])
+    ax_A.set_xlabel(r"disorder $\delta$ (units of $d$)"); ax_A.set_ylabel("oscillation amplitude $A$")
+    ax_A.set_title(rf"$R$ = {R} nm: Spearman $\rho$ = {rho:+.2f}, $p$ = {pv:.1e}" if np.isfinite(rho)
+                   else rf"$R$ = {R} nm: no oscillation", fontsize=9)
+sub = rows[rows[:, 0] == R_VALUES[0]]
+gP = [sub[sub[:, 1] == dl, 4] for dl in DELTAS]
+rhoP, pP = stats.spearmanr(sub[:, 1], sub[:, 4])
+print(f"\nR = {R_VALUES[0]} nm: Phi vs delta Spearman rho = {rhoP:+.3f} (p = {pP:.2e})")
+axes[2].boxplot(gP, positions=range(len(DELTAS)), widths=0.5)
+axes[2].set_xticks(range(len(DELTAS))); axes[2].set_xticklabels([f"{dl:.1f}" for dl in DELTAS])
+axes[2].set_xlabel(r"disorder $\delta$ (units of $d$)"); axes[2].set_ylabel(r"stripe order $\Phi$")
+axes[2].set_title(rf"$R$ = {R_VALUES[0]} nm: Spearman $\rho$ = {rhoP:+.2f}, $p$ = {pP:.1e}", fontsize=9)
 fig.tight_layout()
 fig.savefig(os.path.join(OUT, "step5_disorder.pdf"))
 print("Saved:", os.path.abspath(OUT))
