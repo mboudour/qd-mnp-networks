@@ -1,14 +1,20 @@
-configuration,R_nm,ReG,ImG,log_extent,Om0_min,Om0_max
-bare dots,nan,0.000000,0.000000,0.356638,0.006701,0.024427
-prolate, axis parallel,13.0,0.070255,0.102538,0.013229,0.027316,0.028161
-prolate, axis parallel,15.0,0.029771,0.043451,0.002888,0.024128,0.026805
-prolate, axis parallel,18.0,0.009970,0.014552,0.250284,0.007632,0.026460
-prolate, axis parallel,22.0,0.002991,0.004365,1.200282,0.001693,0.025165
-prolate, axis perpendicular,13.0,0.066160,0.039302,0.041025,0.024346,0.026758
-prolate, axis perpendicular,15.0,0.028035,0.016654,0.022237,0.020747,0.029728
-prolate, axis perpendicular,18.0,0.009389,0.005577,0.302635,0.006819,0.027228
-prolate, axis perpendicular,22.0,0.002817,0.001673,0.631709,0.001532,0.025238
-oblate, axis parallel,13.0,0.006172,0.001621,0.239475,0.008408,0.027636
-oblate, axis parallel,15.0,0.002615,0.000687,0.311043,0.007175,0.025784
-oblate, axis parallel,18.0,0.000876,0.000230,0.351601,0.006656,0.024714
-oblate, axis parallel,22.0,0.000263,0.000069,0.361517,0.006585,0.024519
+configuration,R_nm,log_extent,ratio_to_bare,Om0_min,Om0_max,bistable
+bare dots,nan,0.343675,1.0000,0.006797,0.024616,True
+prolate, axis parallel,12.5,0.000000,0.0000,nan,nan,True
+prolate, axis parallel,13.0,0.000000,0.0000,nan,nan,True
+prolate, axis parallel,14.0,0.000000,0.0000,0.026266,0.026266,True
+prolate, axis parallel,15.0,0.013642,0.0397,0.024773,0.025564,True
+prolate, axis parallel,16.0,0.200343,0.5829,0.008895,0.025457,True
+prolate, axis parallel,17.5,0.299310,0.8709,0.007899,0.025271,True
+prolate, axis perpendicular,12.5,0.066972,0.1949,0.026705,0.031158,True
+prolate, axis perpendicular,13.0,0.063376,0.1844,0.024954,0.030371,True
+prolate, axis perpendicular,14.0,0.052765,0.1535,0.022473,0.029647,True
+prolate, axis perpendicular,15.0,0.050010,0.1455,0.021208,0.023796,True
+prolate, axis perpendicular,16.0,0.275672,0.8021,0.008045,0.029060,True
+prolate, axis perpendicular,17.5,0.344932,1.0037,0.007142,0.022331,True
+oblate, axis parallel,12.5,0.207036,0.6024,0.009023,0.029012,True
+oblate, axis parallel,13.0,0.242265,0.7049,0.008353,0.028470,True
+oblate, axis parallel,14.0,0.287216,0.8357,0.007464,0.027129,True
+oblate, axis parallel,15.0,0.315513,0.9181,0.007053,0.026649,True
+oblate, axis parallel,16.0,0.329595,0.9590,0.006912,0.026223,True
+oblate, axis parallel,17.5,0.329960,0.9601,0.006787,0.026199,True
