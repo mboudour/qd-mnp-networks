@@ -5,7 +5,7 @@ Code and results for the manuscript
 > **Dimitrios P. Alevizos** (Materials Science Department, University of Patras, Greece) and
 > **Moses Boudourides** (School of Professional Studies, Northwestern University, USA),
 > *Network-Induced Bistability and Self-Oscillations in Exciton–Biexciton Plexcitonic Ensembles*,
-> manuscript in preparation for *Physical Review B*.
+> manuscript in preparation.
 
 ## Description
 
