@@ -25,6 +25,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import style  # noqa: F401
 from matplotlib.colors import ListedColormap, BoundaryNorm
 from hybrid import Params, steady_state, polarization, B_matrix
 from coupling import hybrid_coupling, bare_coupling, mode_values
@@ -33,11 +34,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "results")
 os.makedirs(OUT, exist_ok=True)
 
-DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/1000, gam13=1/1000)
+DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/800, gam13=1/1000)
 n, d = 8, 35.0
 R_VALUES = np.linspace(12.5, 17.5, 21)
-OM0 = np.logspace(-3, -1, 161)
-x_grid = np.logspace(-5, 0.3, 1000)
+OM0 = np.logspace(-3, -1, 641)          # fine enough to resolve the narrow high-pump band
+x_grid = np.logspace(-5, 0.3, 4000)
 ii, jj = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
 DOTS = d * np.column_stack([ii.ravel(), jj.ravel()]).astype(float)
 BOX = d * n * np.eye(2)
@@ -106,17 +107,16 @@ with open(os.path.join(OUT, "step7_regime_map.csv"), "w") as fh:
 edges_Om = np.sqrt(np.append(OM0, OM0[-1] ** 2 / OM0[-2]) * np.append(OM0[0] ** 2 / OM0[1], OM0))
 dR = R_VALUES[1] - R_VALUES[0]
 cmap, norm = ListedColormap(COLS), BoundaryNorm(np.arange(-0.5, 5.5), 5)
-fig, (ax, axb) = plt.subplots(1, 2, figsize=(8, 4.5), sharey=True, gridspec_kw={"width_ratios": [10, 1]})
+fig, (ax, axb) = plt.subplots(1, 2, figsize=(3.4, 3.2), sharey=True, gridspec_kw={"width_ratios": [10, 1]})
 ax.pcolormesh(np.append(R_VALUES - dR / 2, R_VALUES[-1] + dR / 2), edges_Om, grid,
               cmap=cmap, norm=norm, shading="flat", edgecolors="face", linewidth=0, rasterized=True)
 ax.set_yscale("log")
 ax.set_xlabel("dot-nanoparticle distance $R$ (nm)")
 ax.set_ylabel(r"pump Rabi frequency $\Omega_0$ (ps$^{-1}$)")
-ax.set_title(f"prolate nanospheroid, axis parallel; square lattice, $d$ = {d:.0f} nm", fontsize=9)
 axb.pcolormesh([0, 1], edges_Om, bare[:, None], cmap=cmap, norm=norm, shading="flat", edgecolors="face", linewidth=0, rasterized=True)
-axb.set_xticks([0.5]); axb.set_xticklabels(["bare\ndots"], fontsize=8)
-fig.legend([plt.Rectangle((0, 0), 1, 1, color=c) for c in COLS], NAMES, loc="lower center", ncol=5, fontsize=8)
-fig.tight_layout(rect=(0, 0.07, 1, 1))
+axb.set_xticks([0.5]); axb.set_xticklabels(["bare\ndots"])
+fig.legend([plt.Rectangle((0, 0), 1, 1, color=c) for c in COLS], NAMES, loc="lower center", ncol=2, columnspacing=1.0)
+fig.tight_layout(rect=(0, 0.19, 1, 1))
 fig.savefig(os.path.join(OUT, "step7_regime_map.pdf"))
 
 for code, name in enumerate(NAMES):

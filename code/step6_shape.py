@@ -21,6 +21,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import style  # noqa: F401
 from hybrid import Params, steady_state, polarization, B_matrix
 from coupling import hybrid_coupling, bare_coupling, mode_values
 
@@ -28,10 +29,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "results")
 os.makedirs(OUT, exist_ok=True)
 
-DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/1000, gam13=1/1000)
-CONFIGS = [("prolate, axis parallel", 1.5, "par", "o"),
-           ("prolate, axis perpendicular", 1.5, "perp", "s"),
-           ("oblate, axis parallel", 0.25, "par", "^")]
+DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/800, gam13=1/1000)
+CONFIGS = [("prolate, parallel", 1.5, "par", "o"),
+           ("prolate, perpendicular", 1.5, "perp", "s"),
+           ("oblate, parallel", 0.25, "par", "^")]
 R_VALUES = [12.5, 13.0, 14.0, 15.0, 16.0, 17.5]
 N_SIDE, d = 16, 35.0
 ii, jj = np.meshgrid(np.arange(N_SIDE), np.arange(N_SIDE), indexing="ij")
@@ -93,14 +94,14 @@ with open(os.path.join(OUT, "step6_shape.csv"), "w") as fh:
     for r in rows:
         fh.write(f"{r[0]},{r[1]},{r[2]:.6f},{r[3]:.4f},{r[4]:.6f},{r[5]:.6f},{r[6]}\n")
 
-fig, ax = plt.subplots(figsize=(5.5, 4))
+fig, ax = plt.subplots(figsize=(3.4, 2.9))
 for label, q, orient, mk in CONFIGS:
     ax.plot(R_VALUES, ratios[label], mk + "-", label=label)
 ax.axhline(1.0, color="k", ls="--", lw=1, label="bare dots")
 ax.set_xlabel("dot-nanoparticle distance $R$ (nm)")
 ax.set_ylabel("oscillation window / bare-dot window")
-ax.set_title(f"square lattice, $d$ = {d:.0f} nm, regime B", fontsize=9)
-ax.legend(fontsize=8)
+ax.set_ylim(-0.04, 1.42)
+ax.legend(ncol=2, loc="upper center", columnspacing=0.8, handletextpad=0.4, fontsize=7)
 fig.tight_layout()
 fig.savefig(os.path.join(OUT, "step6_shape.pdf"))
 print("Saved:", os.path.abspath(OUT))

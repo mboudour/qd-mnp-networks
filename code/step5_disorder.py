@@ -23,6 +23,7 @@ from scipy import stats
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import style  # noqa: F401
 from hybrid import Params, steady_state, polarization
 from coupling import hybrid_coupling, mode_values
 from network import integrate
@@ -31,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "results")
 os.makedirs(OUT, exist_ok=True)
 
-DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/1000, gam13=1/1000)
+DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/800, gam13=1/1000)
 OM0 = 0.0098
 DELTAS = [0.0, 0.1, 0.2, 0.3]
 N_REAL = 10
@@ -67,6 +68,8 @@ def jittered(delta, R, rng):
 
 def measure(Ot, t):
     A = Ot.std(axis=1).mean() / Ot.mean()
+    if A < 1e-6:          # stationary state: residual is integration noise
+        A = 0.0
     s = Ot - Ot.mean(axis=1, keepdims=True)
     spec = np.fft.rfft(s, axis=1)
     kdom = np.argmax(np.abs(spec).sum(axis=0)[1:]) + 1
@@ -103,7 +106,7 @@ with open(os.path.join(OUT, "step5_disorder.csv"), "w") as fh:
     for row in rows:
         fh.write(f"{row[0]:.1f},{row[1]:.2f},{int(row[2])},{row[3]:.6f},{row[4]:.6f}\n")
 
-fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
+fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.6))
 for R, ax_A in zip(R_VALUES, axes[:2]):
     sub = rows[rows[:, 0] == R]
     gA = [sub[sub[:, 1] == dl, 3] for dl in DELTAS]
@@ -113,19 +116,19 @@ for R, ax_A in zip(R_VALUES, axes[:2]):
           + (f"; Kruskal-Wallis H = {kw.statistic:.2f} (p = {kw.pvalue:.2e})" if kw else ""))
     for dl, g in zip(DELTAS, gA):
         print(f"   delta={dl:.2f}: A mean {g.mean():.4f}, sd {g.std():.4f}, oscillating in {np.sum(g > 1e-3)}/{g.size}")
-    ax_A.boxplot(gA, positions=range(len(DELTAS)), widths=0.5)
+    ax_A.boxplot(gA, positions=range(len(DELTAS)), widths=0.5, flierprops=dict(markersize=3))
     ax_A.set_xticks(range(len(DELTAS))); ax_A.set_xticklabels([f"{dl:.1f}" for dl in DELTAS])
     ax_A.set_xlabel(r"disorder $\delta$ (units of $d$)"); ax_A.set_ylabel("oscillation amplitude $A$")
-    ax_A.set_title(rf"$R$ = {R} nm: Spearman $\rho$ = {rho:+.2f}, $p$ = {pv:.1e}" if np.isfinite(rho)
-                   else rf"$R$ = {R} nm: no oscillation", fontsize=9)
+    ax_A.set_title(rf"$R$ = {R} nm, Spearman $\rho$ = {rho:+.2f}" if np.isfinite(rho)
+                   else rf"$R$ = {R} nm: no oscillation")
 sub = rows[rows[:, 0] == R_VALUES[0]]
 gP = [sub[sub[:, 1] == dl, 4] for dl in DELTAS]
 rhoP, pP = stats.spearmanr(sub[:, 1], sub[:, 4])
 print(f"\nR = {R_VALUES[0]} nm: Phi vs delta Spearman rho = {rhoP:+.3f} (p = {pP:.2e})")
-axes[2].boxplot(gP, positions=range(len(DELTAS)), widths=0.5)
+axes[2].boxplot(gP, positions=range(len(DELTAS)), widths=0.5, flierprops=dict(markersize=3))
 axes[2].set_xticks(range(len(DELTAS))); axes[2].set_xticklabels([f"{dl:.1f}" for dl in DELTAS])
 axes[2].set_xlabel(r"disorder $\delta$ (units of $d$)"); axes[2].set_ylabel(r"stripe order $\Phi$")
-axes[2].set_title(rf"$R$ = {R_VALUES[0]} nm: Spearman $\rho$ = {rhoP:+.2f}, $p$ = {pP:.1e}", fontsize=9)
+axes[2].set_title(rf"$R$ = {R_VALUES[0]} nm, Spearman $\rho$ = {rhoP:+.2f}")
 fig.tight_layout()
 fig.savefig(os.path.join(OUT, "step5_disorder.pdf"))
 print("Saved:", os.path.abspath(OUT))

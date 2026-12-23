@@ -15,6 +15,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import style  # noqa: F401
 from hybrid import Params, steady_state, polarization, B_matrix
 from coupling import hybrid_coupling, bare_coupling, mode_values
 from network import integrate
@@ -23,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "results")
 os.makedirs(OUT, exist_ok=True)
 
-DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/1000, gam13=1/1000)
+DOT = dict(Delta=0.0, EB=-0.03, gam12=1/1000, gam23=1/800, gam13=1/1000)
 OM0 = 0.0098
 n, d = 8, 35.0
 ii, jj = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
@@ -50,7 +51,8 @@ def leading_mode(x, mu):
     return best
 
 
-fig, axes = plt.subplots(1, 4, figsize=(17, 3.8))
+fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.6))
+axes = axes.ravel()
 for k, (name, (e, M, _)) in enumerate(CASES):
     mu, V, _ = mode_values(M)
     mu0 = mu[np.argmax(np.abs(V.sum(axis=0)))]
@@ -74,19 +76,21 @@ for k, (name, (e, M, _)) in enumerate(CASES):
           f"amplitude A = {A_osc:.4f}; period predicted {pred:.0f} ps, measured {period:.0f} ps")
     ax = axes[k]
     ax.plot(t, Ot[0, 0] * 1e3, label="row 1")
-    ax.plot(t, Ot[1, 0] * 1e3, label="row 2")
+    ax.plot(t, Ot[1, 0] * 1e3, ":", label="row 2")
     ax.ticklabel_format(axis="y", useOffset=False)
     if np.ptp(Ot[:2, 0]) < 1e-6 * Ot.mean():
         m = Ot.mean() * 1e3
         ax.set_ylim(0.9 * m, 1.1 * m)
     ax.set_xlabel("time after 60 ns (ps)")
     ax.set_ylabel(r"$|\tilde\Omega_i|$ ($10^{-3}$ ps$^{-1}$)")
-    ax.set_title(rf"{name}, $\Omega_0$ = {OM0} ps$^{{-1}}$", fontsize=9)
-    ax.legend(fontsize=8)
+    ax.set_title(name)
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, hi + 0.2 * (hi - lo))
+    ax.legend(loc="upper right", ncol=2, frameon=False)
     if k == 0:
         kmax = np.argmax(Ot.std(axis=(0, 1)))
         im = axes[3].imshow(Ot[..., kmax] * 1e3, cmap="viridis", origin="lower")
-        axes[3].set_title("bare dots: snapshot of $|\\tilde\\Omega_i|$", fontsize=9)
+        axes[3].set_title("bare dots: snapshot of $|\\tilde\\Omega_i|$")
         axes[3].set_xlabel("position across the field")
         axes[3].set_ylabel("position along the field")
         fig.colorbar(im, ax=axes[3], label=r"$10^{-3}$ ps$^{-1}$")

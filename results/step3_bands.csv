@@ -1,0 +1,5 @@
+regime,lattice,Om0_min,Om0_max,n_points
+B,bare dots,0.007012,0.013994,42
+B,bare dots,0.021870,0.022892,4
+B,hybrids, R = 17.5 nm,0.008001,0.013814,42
+B,hybrids, R = 17.5 nm,0.022357,0.023724,8

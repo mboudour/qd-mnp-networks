@@ -9,6 +9,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import style  # noqa: F401
 from hybrid import Params, s_curve
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,7 +24,7 @@ DETUNINGS = [(0.0, 0.0), (0.0, -0.03), (0.02, -0.04)]  # (Delta, E_B/hbar) in ps
 x = np.logspace(-4, 0.5, 3000)                         # |local field| grid, ps^-1
 
 rows = []
-fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), sharey=True)
+fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.5), sharey=True)
 for ax, (label, q, orient) in zip(axes, CONFIGS):
     for R, col in zip(DISTANCES, ["C0", "C1", "C2"]):
         for (D, EB) in DETUNINGS:
@@ -39,9 +40,9 @@ for ax, (label, q, orient) in zip(axes, CONFIGS):
                 ax.plot(np.where(~stable, Om0, np.nan), x, "--", color=col, lw=1)
     ax.set_xscale("log"); ax.set_yscale("log")
     ax.set_xlabel(r"$\Omega_0$ (ps$^{-1}$)")
-    ax.set_title(label, fontsize=10)
+    ax.set_title(label)
 axes[0].set_ylabel(r"$|\tilde\Omega|$ (ps$^{-1}$)")
-axes[0].legend(fontsize=8)
+axes[0].legend()
 fig.tight_layout()
 fig.savefig(os.path.join(OUT, "step1_scurves.pdf"))
 
